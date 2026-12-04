@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบค้นหาแผนดำเนินงาน อบต.ตาคลี</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="nav" id="nav">
+  <a class="brand" href="#/">อบต.ตาคลี</a>
+  <div class="links">
+    <a href="#/" data-r="search">🔍 ค้นหา</a>
+    <a href="#/stats" data-r="stats">📊 สถิติการดำเนินงาน</a>
+    <a href="#/admin" data-r="admin">🔐 ผู้ดูแลระบบ</a>
+  </div>
+  <div class="tools">
+    <select id="yearSel" aria-label="เลือกปีงบประมาณ"></select>
+    <button id="fm" aria-label="ลดขนาดตัวอักษร">ก−</button>
+    <button id="fp" aria-label="เพิ่มขนาดตัวอักษร">ก+</button>
+    <button id="th" aria-label="สลับโหมดมืด/สว่าง">🌓</button>
+  </div>
+</nav>
+<div id="demoBar" class="demobar" hidden>โหมดทดลอง: ยังไม่ได้เชื่อมต่อฐานข้อมูล ข้อมูลสถานะบันทึกในเครื่องนี้เท่านั้น (ดู README ข้อ 2)</div>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<footer id="foot"></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/search.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/admin.js"></script>
+<script>App.start()</script>
+</body>
+</html>
