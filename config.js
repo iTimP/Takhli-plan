@@ -7,7 +7,7 @@
   var a = window.APP_CONFIG = window.APP_CONFIG || {};
   for (var k in my) if (my[k]) a[k] = my[k];   // ใช้เฉพาะค่าที่กรอกไว้
 })({
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://qwynxewpsnqogxwhcinl.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_EP7wFCp13fOAYPU10ReSqg_jOmWc4-y",
   ORG_NAME: "องค์การบริหารส่วนตำบลตาคลี"
 });
