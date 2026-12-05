@@ -26,6 +26,7 @@ a{color:var(--brand)}
 .links a.on{background:var(--brand);color:var(--brand-ink);font-weight:700}
 .tools{display:flex;gap:6px;align-items:center}
 .tools button,.tools select{background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:2px 10px;cursor:pointer;min-height:40px}
+.demobar.bad{background:var(--bad-soft);color:var(--bad);font-weight:700}
 .demobar{background:var(--gold-soft);color:var(--ink);text-align:center;font-size:.85em;padding:4px 12px}
 .wrap{max-width:1040px;margin:0 auto;padding:16px}
 footer{color:var(--muted);font-size:.85em;text-align:center;padding:10px 16px 30px}
@@ -129,7 +130,7 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
     <button id="th" aria-label="สลับโหมดมืด/สว่าง">🌓</button>
   </div>
 </nav>
-<div id="demoBar" class="demobar" hidden>โหมดทดลอง: ยังไม่ได้เชื่อมต่อฐานข้อมูล ข้อมูลสถานะบันทึกในเครื่องนี้เท่านั้น (ดู README ข้อ 2)</div>
+<div id="demoBar" class="demobar" hidden></div>
 <main id="app"><noscript><div class="wrap">กรุณาเปิดใช้งาน JavaScript ในเบราว์เซอร์เพื่อใช้งานระบบ</div></noscript></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <footer id="foot"></footer>
@@ -146,6 +147,7 @@ window.APP_CONFIG = {
 };
 
 </script>
+<script src="config.js"></script>
 <script>
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -255,7 +257,7 @@ App.saveProg = async (id, v) => {
 /* ---------- ผู้ดูแลระบบ ---------- */
 App.setUser = async u => {
   App.user = u; App.admin = false;
-  if (u) { const { data } = await App.sb.from('admins').select('user_id').eq('user_id', u.id).maybeSingle(); App.admin = !!data; }
+  if (u) { const { data, error } = await App.sb.from('admins').select('user_id').eq('user_id', u.id).maybeSingle(); if (error) console.warn(error); App.admin = !!data; }
 };
 App.initAuth = async () => {
   if (!App.sb) { App.admin = sessionStorage.getItem('demo-admin') === '1'; return; }
@@ -264,9 +266,9 @@ App.initAuth = async () => {
 };
 App.signIn = async (email, pw) => {
   const { error } = await App.sb.auth.signInWithPassword({ email, password: pw });
-  if (error) throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+  if (error) throw new Error(/not confirmed/i.test(error.message) ? 'บัญชียังไม่ได้ยืนยันอีเมล: ใน Supabase > Authentication > Users ให้กด ⋯ > Confirm user (หรือสร้างใหม่โดยติ๊ก Auto Confirm User)' : /Invalid login/i.test(error.message) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : dbReason(error.message));
   const { data } = await App.sb.auth.getUser(); await App.setUser(data.user);
-  if (!App.admin) { await App.sb.auth.signOut(); throw new Error('บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ'); }
+  if (!App.admin) { await App.sb.auth.signOut(); throw new Error('ล็อกอินสำเร็จ แต่บัญชีนี้ยังไม่อยู่ในตาราง admins: ให้รันคำสั่ง insert into public.admins ... ใน SQL Editor (README ข้อ 3)'); }
 };
 App.signOut = async () => {
   if (App.sb) await App.sb.auth.signOut(); else sessionStorage.removeItem('demo-admin');
@@ -282,12 +284,32 @@ App.route = () => {
   App.routes[name]();
 };
 
+function jwtRole(k) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch (e) { return null; } }
+function dbReason(msg) {
+  msg = String(msg || '');
+  if (/does not exist|schema cache|Could not find the table/i.test(msg)) return 'ไม่พบตารางในฐานข้อมูล: ยังไม่ได้รัน sql/schema.sql ใน Supabase SQL Editor';
+  if (/Invalid API key|JWT|apikey/i.test(msg)) return 'API key ไม่ถูกต้อง: ตรวจ SUPABASE_ANON_KEY (ต้องเป็น anon public)';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'เชื่อมต่อ Supabase ไม่ได้: ตรวจ SUPABASE_URL และอินเทอร์เน็ต (ถ้าโปรเจกต์ถูก Pause ให้กด Restore)';
+  return msg;
+}
 App.start = async () => {
   const c = App.cfg;
-  if (c.SUPABASE_URL && c.SUPABASE_ANON_KEY && window.supabase) {
-    App.sb = window.supabase.createClient(c.SUPABASE_URL, c.SUPABASE_ANON_KEY); App.demo = false;
+  let url = (c.SUPABASE_URL || '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, ''), key = (c.SUPABASE_ANON_KEY || '').trim(), why = '';
+  if (!url || !key) why = 'ยังไม่ได้ใส่ ' + [!url && 'SUPABASE_URL', !key && 'SUPABASE_ANON_KEY'].filter(Boolean).join(' และ ') + ' ในไฟล์ config.js';
+  else if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(url)) why = 'SUPABASE_URL รูปแบบไม่ถูกต้อง ต้องเป็น https://xxxx.supabase.co';
+  else if (jwtRole(key) === 'service_role') why = 'ห้ามใช้ service_role key ในเว็บ! ให้ใช้ anon public key เท่านั้น (และควรเปลี่ยนคีย์ใน Supabase ทันที)';
+  else if (!window.supabase) why = 'โหลดไลบรารี Supabase จาก cdn.jsdelivr.net ไม่ได้ (ตรวจอินเทอร์เน็ต หรือตัวบล็อกโฆษณา/ไฟร์วอลล์)';
+  let bad = '';
+  if (!why) {
+    App.sb = window.supabase.createClient(url, key); App.demo = false;
+    try { const r = await App.sb.from('fiscal_years').select('year').limit(1); if (r.error) bad = dbReason(r.error.message); }
+    catch (e) { bad = dbReason(e && e.message); }
   }
-  $('#demoBar').hidden = !App.demo;
+  const bar = $('#demoBar');
+  if (App.demo) { bar.textContent = 'โหมดทดลอง (ยังไม่ได้เชื่อมต่อฐานข้อมูล): ' + why + ' · สถานะที่บันทึกจะอยู่ในเครื่องนี้เท่านั้น'; bar.className = 'demobar'; bar.hidden = false; }
+  else if (bad) { bar.textContent = '⚠️ เชื่อมต่อ Supabase แล้วแต่ใช้งานไม่ได้: ' + bad; bar.className = 'demobar bad'; bar.hidden = false; }
+  else bar.hidden = true;
+  console.info('[ระบบ] โหมด:', App.demo ? 'ทดลอง — ' + why : (bad ? 'เชื่อมต่อแล้วแต่มีปัญหา — ' + bad : 'เชื่อมต่อ Supabase สำเร็จ'));
   $('#foot').textContent = (c.ORG_NAME || '') + ' · ข้อมูลจากเอกสารแผนการดำเนินงานประจำปี ใช้เพื่อการค้นหาและติดตามเบื้องต้น โปรดตรวจสอบกับเอกสารฉบับทางการ';
   // ขนาดตัวอักษร / ธีม
   let fs = lsGet('fs', 18);
