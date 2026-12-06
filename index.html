@@ -219,7 +219,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const MF = ['ตุลาคม', 'พฤศจิกายน', 'ธันวาคม', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน'];
 const MN = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
 const JSMONTH = [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-const SN = { 1: ['🏗️', 'โครงสร้างพื้นฐาน'], 2: ['🌄', 'การท่องเที่ยว'], 3: ['👪', 'คุณภาพชีวิตและสังคม'], 4: ['📚', 'การศึกษา ศาสนา วัฒนธรรม'], 5: ['🌳', 'ทรัพยากรธรรมชาติ'], 6: ['🏛️', 'การบริหารจัดการที่ดี'] };
+const SN = { 1: ['🏗️', 'โครงสร้างพื้นฐาน'], 2: ['🌄', 'การท่องเที่ยวเชิงอนุรักษ์'], 3: ['👪', 'คุณภาพชีวิตและสังคม'], 4: ['📚', 'การศึกษา ศาสนา วัฒนธรรม'], 5: ['🌳', 'ทรัพยากรธรรมชาติ'], 6: ['🏛️', 'การบริหารจัดการที่ดี'] };
+const SNFULL = { 2: 'พัฒนาส่งเสริมการท่องเที่ยวเชิงอนุรักษ์ที่เป็นมิตรกับสิ่งแวดล้อม' };
 const STATUS = {
   todo: { t: 'ยังไม่ดำเนินการ', c: 'var(--s-todo)' },
   doing: { t: 'กำลังดำเนินการ', c: 'var(--s-doing)' },
@@ -494,10 +495,10 @@ App.routes.search = () => {
 
   const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
   const dps = [...new Set(items.map(o => o.dg))].sort((a, b) => a.localeCompare(b, 'th'));
-  const sgs = [...new Set(items.map(o => o.s).filter(Boolean))].sort();
+  const has = new Set(items.map(o => o.s)), sgs = [...new Set([1, 2, 3, 4, 5, 6, ...items.map(o => o.s).filter(Boolean)])].sort((x, y) => x - y);
   $('#mo').innerHTML = opt('', 'ทุกเดือน') + MF.map((m, i) => opt(i, `${m} ${i < 3 ? App.year - 1 : App.year}`)).join('');
   $('#dp').innerHTML = opt('', 'ทุกกอง/หน่วยงาน') + dps.map(d => opt(d, d)).join('');
-  $('#sg').innerHTML = opt(0, 'ทุกยุทธศาสตร์') + sgs.map(s => opt(s, `${(SN[s] || ['', ''])[0]} ${(SN[s] || ['', ''])[1]}`)).join('');
+  $('#sg').innerHTML = opt(0, 'ทุกยุทธศาสตร์') + sgs.map(s => opt(s, `${(SN[s] || ['', ''])[0]} ${(SN[s] || ['', ''])[1]}${has.has(s) ? '' : ' (ไม่มีโครงการ)'}`)).join('');
   $('#tp').innerHTML = opt('', 'ทุกประเภท') + Object.entries(TYPES).map(([k, v]) => opt(k, v)).join('');
   $('#ps').innerHTML = opt('', 'ทุกสถานะ') + Object.entries(STATUS).map(([k, v]) => opt(k, v.t)).join('') + opt('late', '⚠️ เกินกำหนด');
   $('#q').value = S.q; $('#mo').value = S.mo; $('#dp').value = S.dp; $('#sg').value = S.st; $('#tp').value = S.ty; $('#ps').value = S.ps; $('#so').value = S.so;
@@ -540,6 +541,11 @@ App.routes.search = () => {
     else if (S.so === 'due') r.sort((a, b) => (a._due || 9e15) - (b._due || 9e15));
     const tot = r.reduce((a, o) => a + o.b, 0);
     $('#cnt').innerHTML = r.length ? `พบ <b>${r.length}</b> รายการ · งบรวม <b>${fmt(tot)}</b> บาท` : '';
+    if (!r.length && S.st && !has.has(S.st)) {
+      const x = SN[S.st] || ['📌', '']; $('#cnt').textContent = '';
+      $('#res').innerHTML = `<div class="empty"><div style="font-size:2.4em">${x[0]}</div><p><b>ยุทธศาสตร์ที่ ${S.st} ${esc(SNFULL[S.st] || x[1])}</b><br>ในปีงบประมาณนี้ไม่มีโครงการในยุทธศาสตร์นี้ จึงไม่มีรายการให้แสดง<br>ลองเลือกยุทธศาสตร์อื่น หรือกด “เริ่มค้นหาใหม่”</p></div>`;
+      $('#more').hidden = true; return;
+    }
     if (!r.length) { $('#res').innerHTML = '<div class="empty"><div style="font-size:2.4em">🤔</div><p>ไม่พบรายการที่ตรงกับคำค้น<br>ลองใช้คำที่สั้นลง หรือกด “เริ่มค้นหาใหม่”</p></div>'; $('#more').hidden = true; return; }
     $('#res').innerHTML = r.slice(0, S.lim).map(o => {
       const c = 'var(--c' + (o.k === 'e' ? 'e' : o.s) + ')';
@@ -586,7 +592,7 @@ App.routes.stats = () => {
     const m = {}; list.forEach(o => { const k = keyFn(o); (m[k] = m[k] || []).push(o); });
     return Object.entries(m).map(([k, v]) => ({ k, label: labelFn(k), c: tally(v) })).sort(sortFn);
   };
-  const rows = gs => gs.map(g => `<div class="brow"><div class="n">${esc(g.label)}</div>${stack(g.c)}<div class="r"><b>${g.c.done}/${g.c.n}</b> (${pct(g.c.done, g.c.n)}%)<br>${fmt(g.c.b)} บ.</div></div>`).join('');
+  const rows = gs => gs.map(g => g.c.n === 0 ? `<div class="brow"><div class="n">${esc(g.label)}</div><div class="meta">${(App.statScope || '') === '' ? 'ไม่มีโครงการในยุทธศาสตร์นี้ในปีงบประมาณนี้' : 'ไม่มีรายการในขอบเขตที่เลือก'}</div><div class="r"><b>0/0</b></div></div>` : `<div class="brow"><div class="n">${esc(g.label)}</div>${stack(g.c)}<div class="r"><b>${g.c.done}/${g.c.n}</b> (${pct(g.c.done, g.c.n)}%)<br>${fmt(g.c.b)} บ.</div></div>`).join('');
 
   function render() {
     const scope = App.statScope || '';
@@ -595,6 +601,8 @@ App.routes.stats = () => {
     const upd = Object.values(App.prog).map(p => p.updated_at).filter(Boolean).sort().pop();
 
     const byS = group(list, o => o.s, k => (SN[k] ? SN[k][0] + ' ยุทธศาสตร์ที่ ' + k + ' ' + SN[k][1] : 'ยุทธศาสตร์ ' + k), (a, b) => a.k - b.k);
+    Object.keys(SN).forEach(k => { if (!byS.some(g => +g.k === +k)) byS.push({ k, label: '' + SN[k][0] + ' ยุทธศาสตร์ที่ ' + k + ' ' + SN[k][1], c: tally([]) }); });
+    byS.sort((a, b) => a.k - b.k);
     const byD = group(list, o => o.dg, k => k, (a, b) => b.c.n - a.c.n);
 
     const mon = Array.from({ length: 12 }, () => ({ done: 0, late: 0, wait: 0 }));
